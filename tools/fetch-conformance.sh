@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
-# Build the conformance suite from the pinned commit of velella-sh/ebb.
-# Checks out that SHA into ./.ebb, builds ebb-conformance-<version>.tar.gz with
-# tools/conformance-asset.py, verifies it with sha256sum, extracts it into
-# ./conformance, and builds the Ebb CLI that runs it (.ebb/dist/src/cli.js).
+# Fetch the Ebb conformance suite from the signed release asset.
+# Downloads ebb-conformance-<version>.tar.gz from the velella-sh/ebb GitHub Release,
+# verifies it with sha256sum --check and gh attestation verify, and extracts it into
+# the repository root (./conformance and ./schemas). Run it with the published CLI: npx @velella/ebb@<version>.
+# Usage: tools/fetch-conformance.sh [version]   (default 0.2.1)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# shellcheck source=../conformance.lock
-. ./conformance.lock
-rm -rf .ebb conformance schemas
-git init -q .ebb
-git -C .ebb fetch -q --depth 1 https://github.com/velella-sh/ebb.git "$EBB_CONFORMANCE_SHA"
-git -C .ebb checkout -q FETCH_HEAD
-test "$(git -C .ebb rev-parse HEAD)" = "$EBB_CONFORMANCE_SHA"
+version="${1:-0.2.1}"
+name="ebb-conformance-$version.tar.gz"
 out="$(mktemp -d)"
-python3 .ebb/tools/conformance-asset.py "$out"
-(cd "$out" && sha256sum --check ./*.sha256)
-tar -xzf "$out"/*.tar.gz
+gh release download "v$version" --repo velella-sh/ebb --dir "$out" \
+  --pattern "$name" --pattern "$name.sha256" --pattern "$name.sigstore.json"
+(cd "$out" && sha256sum --check "$name.sha256")
+gh attestation verify "$out/$name" --repo velella-sh/ebb --source-ref "refs/tags/v$version"
+rm -rf conformance schemas
+tar -xzf "$out/$name"
 test -f conformance/vectors/matching.json
-(cd .ebb && npm ci --no-audit --no-fund && npm run build)

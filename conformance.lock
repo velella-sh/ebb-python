@@ -1,3 +1,0 @@
-# Conformance baseline: the commit of velella-sh/ebb whose suite and CLI the CI runs.
-# Ebb v0.2.1 has not been tagged yet, so the signed release asset is not used here.
-EBB_CONFORMANCE_SHA=ccbca9b0bace3a951ed357c2822067af8ca5b1df
