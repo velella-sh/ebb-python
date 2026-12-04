@@ -7,3 +7,4 @@ dist/
 /schemas/
 /.ebb/
 conformance-report.json
+/conformance-asset/
