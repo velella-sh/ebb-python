@@ -1,10 +1,8 @@
 import json
 import unittest
-from pathlib import Path
 
+from paths import FIXTURES, VECTORS
 from velella_ebb import Reader, UnsupportedScheme
-
-VECTORS = Path(__file__).resolve().parents[3] / "conformance" / "vectors"
 
 
 class CheckTests(unittest.TestCase):
@@ -28,7 +26,7 @@ class CheckTests(unittest.TestCase):
             )
 
     def test_check_uses_matched_release_line_deadline(self):
-        registry = json.loads((VECTORS.parents[1] / "registry" / "container.json").read_text())
+        registry = json.loads((FIXTURES / "registry" / "container.json").read_text())
         reader = Reader(registry["rules"])
         for version, deadline in {"5.6.36": "2021-02-01", "8.0.44": "2026-04-21", "1.0.0": None}.items():
             with self.subTest(version=version):

@@ -1,10 +1,10 @@
 import json
 import unittest
-from pathlib import Path
 
+from paths import FIXTURES as _FIXTURES
 from velella_ebb import InvalidVersion, UnsupportedScheme, vers_contains
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "vers" / "fixtures"
+FIXTURES = _FIXTURES / "vers"
 
 
 class VersionRangeTests(unittest.TestCase):

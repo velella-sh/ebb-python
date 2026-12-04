@@ -1,11 +1,11 @@
 import json
 import unittest
 from dataclasses import asdict
-from pathlib import Path
 
+from paths import FIXTURES as _FIXTURES
 from velella_ebb import Purl, parse_purl, purl_identity
 
-FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "purl" / "fixtures"
+FIXTURES = _FIXTURES / "purl"
 
 
 class PackageUrlTests(unittest.TestCase):

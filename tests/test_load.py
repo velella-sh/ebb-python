@@ -7,18 +7,17 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from paths import FIXTURES
 from velella_ebb import load
-
-ROOT = Path(__file__).resolve().parents[3]
 
 
 class LoadTests(unittest.TestCase):
     def test_registry_path(self):
-        reader = load(ROOT / "registry" / "npm.json")
+        reader = load(FIXTURES / "registry" / "npm.json")
         self.assertEqual(reader.check("pkg:npm/next", "12.3.4").status, "affected")
 
     def test_bundle_v1_and_v2(self):
-        registry = json.loads((ROOT / "registry" / "npm.json").read_text())
+        registry = json.loads((FIXTURES / "registry" / "npm.json").read_text())
         filename = "registry/npm.json"
 
         def file_integrity():
@@ -109,7 +108,7 @@ class LoadTests(unittest.TestCase):
             )
 
     def test_caller_supplied_url(self):
-        registry = (ROOT / "registry" / "npm.json").read_bytes()
+        registry = (FIXTURES / "registry" / "npm.json").read_bytes()
         digest = hashlib.sha256(registry).hexdigest()
 
         class Handler(BaseHTTPRequestHandler):

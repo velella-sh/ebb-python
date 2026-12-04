@@ -22,5 +22,6 @@ classifiers = [
 ]
 
 [project.urls]
-Repository = "https://github.com/velella-sh/ebb"
+Repository = "https://github.com/velella-sh/ebb-python"
+Ebb = "https://github.com/velella-sh/ebb"
 Documentation = "https://velella.sh/ebb/readers/"

@@ -1,0 +1,7 @@
+# Pinned conformance suite published by velella-sh/ebb.
+# Fill in the digest from ebb-conformance-<version>.tar.gz.sha256 of the release.
+EBB_RELEASE_TAG=v0.2.1
+EBB_CONFORMANCE_VERSION=1.0.0-rc.2
+EBB_CONFORMANCE_SHA256=TO-BE-PINNED-AT-RELEASE
+# Ebb CLI that runs the suite against conformance_adapter.py (npm package).
+EBB_CLI_VERSION=0.2.1
