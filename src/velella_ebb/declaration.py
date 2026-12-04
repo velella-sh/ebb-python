@@ -14,7 +14,7 @@ from .check import Rule, calendar_day
 from .purl import purl_identity
 from .vers import _read_vers, ranges_overlap, vers_contains
 
-SCHEMA = "https://velella.sh/ebb/schemas/lifecycle/1.0/declaration.schema.json"
+SCHEMA = "https://velella.sh/ebb/schemas/lifecycle/declaration.schema.json"
 CLE_SCHEMA = "https://tc54.org/schemas/cle/cle-1.0.0.schema.json"
 _MILESTONES = {
     "released": ("released", None),
