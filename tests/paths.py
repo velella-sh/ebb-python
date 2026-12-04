@@ -1,7 +1,7 @@
 """Locations of test inputs.
 
 The shared conformance vectors come from the published ``ebb-conformance``
-release asset. Extract it into ``conformance/`` (see ``tools/fetch-conformance.sh``)
+release asset. Extract it into ``conformance/`` (``tools/fetch-conformance.sh`` does this and verifies it)
 or point ``EBB_CONFORMANCE_DIR`` at an extracted copy.
 """
 
