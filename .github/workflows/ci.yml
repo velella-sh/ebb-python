@@ -49,6 +49,20 @@ jobs:
           "${cli[@]}" conformance consumer --vectors conformance/vectors/declaration.json \
             --profiles maintainer-declaration --report "$RUNNER_TEMP/conformance-declaration.json" \
             -- "$py" conformance_adapter.py
+      - name: Run the conformance suite from the signed Ebb v0.2.1 release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tools/fetch-conformance-asset.sh 0.2.1
+          py="$RUNNER_TEMP/venv/bin/python"
+          cli=(npx --yes @velella/ebb@0.2.1)
+          "${cli[@]}" conformance consumer --schemes semver,npm,pep440,pypi \
+            --profiles historical-projection,ebb.prediction.v1,purl-aliases \
+            --report "$RUNNER_TEMP/asset-conformance-core.json" -- "$py" conformance_adapter.py
+          "${cli[@]}" conformance consumer \
+            --vectors conformance-asset/conformance/vectors/declaration.json \
+            --profiles maintainer-declaration --report "$RUNNER_TEMP/asset-conformance-declaration.json" \
+            -- "$py" conformance_adapter.py
       - name: Upload the tested distributions
         if: startsWith(github.ref, 'refs/tags/v') && matrix.python == '3.15'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
