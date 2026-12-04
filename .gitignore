@@ -5,3 +5,5 @@ build/
 dist/
 /conformance/
 /schemas/
+/.ebb/
+conformance-report.json

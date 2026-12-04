@@ -29,17 +29,20 @@ For signed Ebb data releases, follow the [Sigstore verification commands](https:
 
 Use `read_declaration(project_directory)` to read `lifecycle.json` and the Python manifest, or pass `format_="npm"` for an npm project. `project_declaration(declaration, evidence)` converts reviewed milestones to rules and CLE events. It retains an existing CLE URL for the caller to verify.
 
-Run the unit tests and the shared conformance suite after installing the wheel. The suite is the pinned, published `ebb-conformance-<version>.tar.gz` asset from the Ebb release named in `conformance.lock`. The fetch script verifies its checksum and attestation (it needs the `gh` CLI) and extracts it into `conformance/`.
+## Conformance baseline
+
+The shared conformance suite comes from `velella-sh/ebb` commit `96ee2af85063b430471775f819eba48d2bb99a48`, pinned in `conformance.lock`. Ebb v0.2.1 is not tagged yet, so CI builds the suite from that commit with `tools/conformance-asset.py`, verifies the archive with `sha256sum --check`, and runs it with the Ebb CLI built from the same commit. After the signed `ebb-conformance-<version>.tar.gz` release asset exists, the baseline moves to it (velella-sh/ebb#1200). Release notes record this SHA.
+
+Run the unit tests and the suite after installing the wheel. You need `git`, `python3` and Node.js 22.
 
 ```sh
 tools/fetch-conformance.sh
 python -m unittest discover -s tests
-. ./conformance.lock
-npx @velella/ebb@$EBB_CLI_VERSION conformance consumer \
+node .ebb/dist/src/cli.js conformance consumer \
   --schemes semver,npm,pep440,pypi \
   --profiles historical-projection,ebb.prediction.v1,purl-aliases \
   -- python conformance_adapter.py
-npx @velella/ebb@$EBB_CLI_VERSION conformance consumer \
+node .ebb/dist/src/cli.js conformance consumer \
   --vectors conformance/vectors/declaration.json --profiles maintainer-declaration \
   -- python conformance_adapter.py
 ```

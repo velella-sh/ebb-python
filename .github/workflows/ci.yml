@@ -28,9 +28,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "22"
-      - name: Fetch the pinned conformance asset
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Build the conformance suite from the pinned Ebb commit
         run: tools/fetch-conformance.sh
       - name: Build source distribution and wheel
         run: |
@@ -38,14 +36,13 @@ jobs:
           python -m build --outdir "$RUNNER_TEMP/dist" .
       - name: Test the installed wheel and shared vectors
         run: |
-          . ./conformance.lock
           python -m venv "$RUNNER_TEMP/venv"
           py="$RUNNER_TEMP/venv/bin/python"
           "$py" -m pip install --no-index "$RUNNER_TEMP"/dist/*.whl
           "$py" -m pip check
           test -z "$("$py" -m pip show velella-ebb | grep -i '^Requires: .\+')"
           "$py" -m unittest discover -s tests -v
-          cli=(npx --yes "@velella/ebb@$EBB_CLI_VERSION")
+          cli=(node .ebb/dist/src/cli.js)
           "${cli[@]}" conformance consumer --schemes semver,npm,pep440,pypi \
             --profiles historical-projection,ebb.prediction.v1,purl-aliases \
             --report "$RUNNER_TEMP/conformance-core.json" -- "$py" conformance_adapter.py
