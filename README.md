@@ -66,7 +66,7 @@ The [release workflow](https://github.com/velella-sh/ebb-python/actions/workflow
 After publication, verify the released wheel locally from a virtual environment. Set `version` to the version shown in the release run.
 
 ```sh
-version=0.1.0
+version=0.1.1
 wheel_dir=$(mktemp -d)
 python -m pip install pypi-attestations==0.0.32
 python -m pip download --only-binary=:all: --no-deps --dest "$wheel_dir" "velella-ebb==$version"
