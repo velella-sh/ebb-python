@@ -5,11 +5,11 @@
 Install a wheel you built from this checkout.
 
 ```sh
-python -m build readers/python
-python -m pip install readers/python/dist/*.whl
+python -m build
+python -m pip install dist/*.whl
 ```
 
-From the repository root, evaluate a local registry.
+Evaluate a registry file from [velella-sh/ebb](https://github.com/velella-sh/ebb), for example `registry/npm.json`.
 
 ```python
 from velella_ebb import load
@@ -29,18 +29,25 @@ For signed Ebb data releases, follow the [Sigstore verification commands](https:
 
 Use `read_declaration(project_directory)` to read `lifecycle.json` and the Python manifest, or pass `format_="npm"` for an npm project. `project_declaration(declaration, evidence)` converts reviewed milestones to rules and CLE events. It retains an existing CLE URL for the caller to verify.
 
-Run the shared suite from the repository root after installing the wheel and building Ebb's CLI.
+## Conformance baseline
+
+The shared conformance suite comes from `velella-sh/ebb` commit `96ee2af85063b430471775f819eba48d2bb99a48`, pinned in `conformance.lock`. Ebb v0.2.1 is not tagged yet, so CI builds the suite from that commit with `tools/conformance-asset.py`, verifies the archive with `sha256sum --check`, and runs it with the Ebb CLI built from the same commit. After the signed `ebb-conformance-<version>.tar.gz` release asset exists, the baseline moves to it (velella-sh/ebb#1200). Release notes record this SHA.
+
+Run the unit tests and the suite after installing the wheel. You need `git`, `python3` and Node.js 22.
 
 ```sh
-python -m unittest discover -s readers/python/tests
-node dist/src/cli.js conformance consumer \
+tools/fetch-conformance.sh
+python -m unittest discover -s tests
+node .ebb/dist/src/cli.js conformance consumer \
   --schemes semver,npm,pep440,pypi \
   --profiles historical-projection,ebb.prediction.v1,purl-aliases \
-  -- python readers/python/conformance_adapter.py
-node dist/src/cli.js conformance consumer \
+  -- python conformance_adapter.py
+node .ebb/dist/src/cli.js conformance consumer \
   --vectors conformance/vectors/declaration.json --profiles maintainer-declaration \
-  -- python readers/python/conformance_adapter.py
+  -- python conformance_adapter.py
 ```
+
+The upstream PURL and VERS fixtures and the two registry files under `tests/fixtures/` are vendored copies and must stay byte-for-byte identical to their sources.
 
 ## Publishing the reader
 
@@ -50,11 +57,11 @@ For the first release, a maintainer registers a [pending Trusted Publisher](http
 | --- | --- |
 | PyPI project name | `velella-ebb` |
 | GitHub owner | `velella-sh` |
-| Repository name | `ebb` |
-| Workflow filename | `py-reader.yml` |
+| Repository name | `ebb-python` |
+| Workflow filename | `release.yml` |
 | GitHub environment | `pypi` |
 
-The [Python reader workflow](https://github.com/velella-sh/ebb/actions/workflows/py-reader.yml) publishes the tested wheel and source distribution with attestations when a `readers/python/v<version>` tag matches both distribution filenames. Its verification job compares the downloaded PyPI wheel byte-for-byte with the tested wheel, verifies both attestations against the repository identity, and reruns the shared conformance suites from the published wheel in a fresh virtual environment.
+The [release workflow](https://github.com/velella-sh/ebb-python/actions/workflows/release.yml) publishes the tested wheel and source distribution with attestations when a `v<version>` tag matches both distribution filenames. Publishing to PyPI is tracked in velella-sh/ebb#978.
 
 After publication, verify the released wheel locally from a virtual environment. Set `version` to the version shown in the release run.
 
@@ -63,5 +70,5 @@ version=0.1.0
 wheel_dir=$(mktemp -d)
 python -m pip install pypi-attestations==0.0.32
 python -m pip download --only-binary=:all: --no-deps --dest "$wheel_dir" "velella-ebb==$version"
-python -m pypi_attestations verify pypi --repository https://github.com/velella-sh/ebb "$wheel_dir/velella_ebb-$version-py3-none-any.whl"
+python -m pypi_attestations verify pypi --repository https://github.com/velella-sh/ebb-python "$wheel_dir/velella_ebb-$version-py3-none-any.whl"
 ```
