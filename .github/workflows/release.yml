@@ -58,4 +58,4 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: |
           gh release create "$TAG_NAME" dist/* --verify-tag --title "$TAG_NAME" \
-            --notes "Conformance baseline: ebb-conformance-0.2.1.tar.gz from the velella-sh/ebb v0.2.1 release, verified with sha256sum and gh attestation verify, run with @velella/ebb@0.2.1."
+            --notes "Conformance baseline: ebb-conformance-0.2.2.tar.gz from the velella-sh/ebb v0.2.2 release, verified with sha256sum and gh attestation verify, run with @velella/ebb@0.2.2."
