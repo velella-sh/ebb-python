@@ -102,6 +102,10 @@ class Reader:
             if day is None or not historical or rule["provenance"]["observedAt"] <= day
         ]
 
+        direct = [rule for rule in candidates if purl_identity(rule["purl"]) == name]
+        if direct:
+            candidates = direct
+
         def effective_event(rule: Rule) -> str:
             event = rule["event"]
             deadline = rule.get("deadline")

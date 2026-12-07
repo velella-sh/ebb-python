@@ -28,10 +28,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "22"
-      - name: Fetch the conformance suite from the signed Ebb v0.2.1 release asset
+      - name: Fetch the conformance suite from the signed Ebb v0.2.2 release asset
         env:
           GH_TOKEN: ${{ github.token }}
-        run: tools/fetch-conformance.sh 0.2.1
+        run: tools/fetch-conformance.sh 0.2.2
       - name: Build source distribution and wheel
         run: |
           python -m pip install build
@@ -44,13 +44,20 @@ jobs:
           "$py" -m pip check
           test -z "$("$py" -m pip show velella-ebb | grep -i '^Requires: .\+')"
           "$py" -m unittest discover -s tests -v
-          cli=(npx --yes @velella/ebb@0.2.1)
+          cli=(npx --yes @velella/ebb@0.2.2)
           "${cli[@]}" conformance consumer --schemes semver,npm,pep440,pypi \
-            --profiles historical-projection,ebb.prediction.v1,purl-aliases \
+            --profiles historical-projection,ebb.prediction.v1,purl-aliases,replacements \
             --report "$RUNNER_TEMP/conformance-core.json" -- "$py" conformance_adapter.py
           "${cli[@]}" conformance consumer --vectors conformance/vectors/declaration.json \
             --profiles maintainer-declaration --report "$RUNNER_TEMP/conformance-declaration.json" \
             -- "$py" conformance_adapter.py
+      - name: Upload conformance reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: python-${{ matrix.python }}-conformance
+          path: ${{ runner.temp }}/conformance-*.json
+          if-no-files-found: warn
       - name: Upload the tested distributions
         if: startsWith(github.ref, 'refs/tags/v') && matrix.python == '3.15'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
