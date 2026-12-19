@@ -51,6 +51,11 @@ class VersionRangeTests(unittest.TestCase):
 
     def test_published_ranges(self):
         for expression, version, expected in (
+            ("vers:apk/2.9.16-r0", "2.9.16-r1", False),
+            ("vers:rpm/4.4.19-14.el8", "4.4.19-14.el8", True),
+            ("vers:deb/3.11-2|3.11-3", "3.11-3", True),
+            ("vers:maven/>=7.4.11.Final|<=8.0.0.Beta1", "7.4.11", True),
+            ("vers:semver/7.4-alpine", "7.4.0-alpine", True),
             ("vers:maven/>=9.0.0.Beta2|<=9.0.0.Beta3", "9.0.0.Beta3", True),
             ("vers:maven/>=9.0.0.Beta2|<=9.0.0.Beta3", "9.0.0", False),
             ("vers:nuget/>=1.0.0.14|<=1.8.13%2Bbuild", "1.0.0.9", False),
@@ -63,3 +68,7 @@ class VersionRangeTests(unittest.TestCase):
         ):
             with self.subTest(expression=expression, version=version):
                 self.assertEqual(vers_contains(expression, version), expected)
+
+    def test_unsupported_distro_ordering(self):
+        with self.assertRaises(UnsupportedScheme):
+            vers_contains("vers:deb/3.11-2|<4.0", "3.11-2")

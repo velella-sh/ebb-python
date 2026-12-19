@@ -17,7 +17,7 @@ class UnsupportedScheme(ValueError):
 
 _NUMBER = r"(?:0|[1-9][0-9]*)"
 _SEMVER = re.compile(
-    rf"[vV]?({_NUMBER})\.({_NUMBER})\.({_NUMBER})"
+    rf"[vV]?({_NUMBER})(?:\.({_NUMBER})(?:\.({_NUMBER}))?)?"
     r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
     r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?",
     re.ASCII,
@@ -55,7 +55,7 @@ def _semver_key(version: str) -> tuple:
     prerelease = tuple(
         (0, int(part)) if part.isdecimal() else (1, part) for part in parts
     )
-    return int(major), int(minor), int(patch), pre is None, prerelease
+    return int(major), int(minor or 0), int(patch or 0), pre is None, prerelease
 
 
 def _pep440_key(version: str) -> tuple:
@@ -91,6 +91,8 @@ def _pep440_key(version: str) -> tuple:
 
 def _dotted_key(scheme: str, version: str) -> tuple:
     """Compare numeric releases and the vendor qualifiers present in Ebb data."""
+    if scheme == "maven" and re.fullmatch(r"[0-9]+(?:\.[0-9]+)*\.Final", version):
+        version = version.removesuffix(".Final")
     match = re.fullmatch(
         r"([0-9]+(?:\.[0-9]+)*)(?:\.(Alpha|Beta)([0-9]+)|-([0-9]+))?(\+[0-9A-Za-z.-]+)?",
         version,
@@ -177,6 +179,13 @@ def _version_key(scheme: str, version: str) -> tuple:
 def vers_contains(expression: str, version: str) -> bool:
     """Evaluate containment, raising on invalid versions or unsupported schemes."""
     scheme, constraints = _read_vers(expression)
+    if scheme in {"apk", "deb", "rpm"}:
+        # Published distro rules list literal builds, without ordered comparisons.
+        if not constraints or any(op != "=" for op, _ in constraints):
+            raise UnsupportedScheme(f"{scheme} requires exact builds")
+        if not version.strip():
+            raise InvalidVersion("missing package version")
+        return any(version.strip() == build for _, build in constraints)
     current = _version_key(scheme, version)
     ordered = sorted((_version_key(scheme, bound), op) for op, bound in constraints)
     _validate_bounds(ordered)
