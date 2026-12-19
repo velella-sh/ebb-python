@@ -8,10 +8,22 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from paths import FIXTURES
+
 from velella_ebb import load
 
 
 class LoadTests(unittest.TestCase):
+    def test_limit(self):
+        path = FIXTURES / "registry" / "npm.json"
+        size = path.stat().st_size
+        self.assertEqual(
+            load(path, max_bytes=size).check("pkg:npm/next", "12.3.4").status,
+            "affected",
+        )
+        for limit in (size - 1, 0, -1, True, 1.5, 2**64):
+            with self.subTest(limit=limit), self.assertRaises(ValueError):
+                load(path, max_bytes=limit)
+
     def test_registry_path(self):
         reader = load(FIXTURES / "registry" / "npm.json")
         self.assertEqual(reader.check("pkg:npm/next", "12.3.4").status, "affected")
@@ -124,6 +136,11 @@ class LoadTests(unittest.TestCase):
             thread = threading.Thread(target=server.serve_forever)
             thread.start()
             try:
+                with self.assertRaisesRegex(ValueError, "exceeds"):
+                    load(
+                        f"http://127.0.0.1:{server.server_port}/registry.json",
+                        max_bytes=len(registry) - 1,
+                    )
                 reader = load(
                     f"http://127.0.0.1:{server.server_port}/registry.json",
                     expected_sha256=digest,

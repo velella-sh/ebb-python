@@ -1,6 +1,7 @@
 """Containment for VERS semver, npm and PEP 440 ranges."""
 
 import re
+from functools import lru_cache
 from urllib.parse import unquote
 
 SUPPORTED_SCHEMES = ("semver", "npm", "pep440", "pypi")
@@ -88,11 +89,39 @@ def _pep440_key(version: str) -> tuple:
     )
 
 
+def _dotted_key(scheme: str, version: str) -> tuple:
+    """Compare numeric releases and the vendor qualifiers present in Ebb data."""
+    match = re.fullmatch(
+        r"([0-9]+(?:\.[0-9]+)*)(?:\.(Alpha|Beta)([0-9]+)|-([0-9]+))?(\+[0-9A-Za-z.-]+)?",
+        version,
+    )
+    if not match or len(version) > 256:
+        raise UnsupportedScheme(f"unsupported {scheme} version: {version}")
+    release, stage, number, pre, build = match.groups()
+    if (
+        (stage and scheme != "maven")
+        or (pre and scheme not in {"nuget", "composer"})
+        or (build and scheme != "nuget")
+    ):
+        raise UnsupportedScheme(f"unsupported {scheme} qualifier: {version}")
+    parts = [int(n) for n in release.split(".")]
+    while len(parts) > 1 and parts[-1] == 0:
+        parts.pop()
+    return (
+        tuple(parts),
+        2 if not (stage or pre) else int(stage == "Beta"),
+        int(number or pre or 0),
+    )
+
+
+@lru_cache(maxsize=16)
 def _scheme_key(scheme: str):
-    if scheme in {"semver", "npm"}:
+    if scheme in {"semver", "npm", "golang"}:
         return _semver_key
     if scheme in {"pypi", "pep440"}:
         return _pep440_key
+    if scheme in {"intdot", "maven", "nuget", "composer", "gem", "cargo"}:
+        return lambda version: _dotted_key(scheme, version)
     raise UnsupportedScheme(f"unsupported VERS scheme: {scheme}")
 
 
@@ -111,7 +140,7 @@ def _read_vers(expression: str) -> tuple[str, list[tuple[str, str]]]:
         comparator, encoded = part.groups()
         version = unquote(encoded, errors="strict")
         if not re.fullmatch(r"[ -~]+", version) or re.search(
-            r"%(?!20|25|3C|3E|3D|21|2A|7C)", encoded
+            r"%(?!20|2B|25|3C|3E|3D|21|2A|7C)", encoded
         ):
             raise ValueError(f"invalid VERS version: {version!r}")
         constraints.append((comparator or "=", version))

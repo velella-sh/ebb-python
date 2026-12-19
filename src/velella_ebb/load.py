@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -12,7 +13,7 @@ from urllib.request import urlopen
 from .check import EVENTS, Reader, calendar_day
 from .purl import purl_identity
 
-_MAX_BYTES = 16 * 1024 * 1024
+DEFAULT_MAX_BYTES = 512 * 1024 * 1024
 _FORMAT_V1 = "ebb.data-bundle.v1"
 _FORMAT_V2 = "ebb.data-bundle.v2"
 _REGISTRY = "ebb.registry.v2"
@@ -276,14 +277,23 @@ def _bundle(document: dict) -> list:
     return rules
 
 
-def _read(stream: BinaryIO) -> bytes:
-    raw = stream.read(_MAX_BYTES + 1)
-    _require(len(raw) <= _MAX_BYTES, "lifecycle data exceeds 16 MiB")
+def _read(stream: BinaryIO, max_bytes: int) -> bytes:
+    raw = stream.read(max_bytes + 1)
+    _require(len(raw) <= max_bytes, f"lifecycle data exceeds {max_bytes} bytes")
     return raw
 
 
-def load(source: str | Path, *, expected_sha256: str | None = None) -> Reader:
+def load(
+    source: str | Path,
+    *,
+    expected_sha256: str | None = None,
+    max_bytes: int = DEFAULT_MAX_BYTES,
+) -> Reader:
     """Read a local path or explicit HTTP(S) URL. Verify a trusted transport hash if supplied."""
+    _require(
+        type(max_bytes) is int and 0 < max_bytes < sys.maxsize,
+        "invalid document byte limit",
+    )
     if isinstance(source, str) and "://" in source:
         target = urlsplit(source)
         _require(
@@ -295,10 +305,10 @@ def load(source: str | Path, *, expected_sha256: str | None = None) -> Reader:
                 urlsplit(response.geturl()).scheme in ("https", "http"),
                 "unsupported URL redirect",
             )
-            raw = _read(response)
+            raw = _read(response, max_bytes)
     else:
         with Path(source).open("rb") as stream:
-            raw = _read(stream)
+            raw = _read(stream, max_bytes)
     if expected_sha256 is not None:
         _require(expected_sha256 == _sha(raw), "transport SHA-256 mismatch")
     document = json.loads(
