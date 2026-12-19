@@ -9,6 +9,7 @@ from velella_ebb import (
     project_declaration,
     resolve_declaration,
 )
+from velella_ebb.check import EVENTS, calendar_day
 
 
 def answer(request: dict) -> dict:
@@ -35,6 +36,15 @@ def answer(request: dict) -> dict:
             return {"status": "invalid", "error": error.requirement}
 
     query = request["query"]
+    try:
+        calendar_day(query["asOf"])
+    except ValueError:
+        return {
+            "status": "invalid-date",
+            "event": None,
+            "deadline": None,
+            "matchedRuleIds": [],
+        }
     reader = Reader(
         request["rules"],
         aliases={
@@ -48,11 +58,13 @@ def answer(request: dict) -> dict:
         query["asOf"],
         historical=query.get("historical", False),
     )
+    # The protocol distinguishes the three events grouped as scheduled by the CLI.
+    matches = sorted(result.matched_rules, key=lambda rule: EVENTS.index(rule["event"]))
     response = {
         "status": result.status,
-        "event": result.event,
-        "deadline": result.deadline,
-        "matchedRuleIds": [rule["id"] for rule in result.matched_rules],
+        "event": matches[0]["event"] if result.event in EVENTS[4:] else result.event,
+        "deadline": matches[0].get("deadline") if matches else None,
+        "matchedRuleIds": [rule["id"] for rule in matches],
     }
     if "predictions" in request:
         response["prediction"] = result.prediction

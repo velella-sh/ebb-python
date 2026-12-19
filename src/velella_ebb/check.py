@@ -99,8 +99,15 @@ class Reader:
         candidates = [
             rule
             for rule in self._index.get(identity, ())
-            if day is None or not historical or rule["provenance"]["observedAt"] <= day
+            if (
+                day is None or not historical or rule["provenance"]["observedAt"] <= day
+            )
+            and rule.get("usage") != []
         ]
+
+        if self._aliases:
+            direct = [rule for rule in candidates if purl_identity(rule["purl"]) == name]
+            candidates = direct or candidates
 
         def effective_event(rule: Rule) -> str:
             event = rule["event"]
@@ -119,7 +126,15 @@ class Reader:
             matched = [
                 _with_release_line_deadline(rule, version)
                 for rule in candidates
-                if not rule.get("usage") and vers_contains(rule["vers"], version)
+                if rule.get("x-usage", {}).get("scope") != "source"
+                and (
+                    "usage" not in rule
+                    or any(
+                        item.get("kind") in {"call", "import", "config-key"}
+                        for item in rule["usage"]
+                    )
+                )
+                and vers_contains(rule["vers"], version)
             ]
         except InvalidVersion:
             return Result("invalid-version")
@@ -131,7 +146,10 @@ class Reader:
             )
         matched.sort(
             key=lambda rule: (
-                EVENTS.index(effective_event(rule)),
+                min(
+                    EVENTS.index(effective_event(rule)),
+                    EVENTS.index("scheduled-end-of-life"),
+                ),
                 rule.get("deadline") or "9999-12-32",
             )
         )

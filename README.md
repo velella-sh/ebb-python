@@ -31,18 +31,18 @@ Use `read_declaration(project_directory)` to read `lifecycle.json` and the Pytho
 
 ## Conformance baseline
 
-The shared conformance suite is the `ebb-conformance-0.2.1.tar.gz` asset of the `velella-sh/ebb` v0.2.1 release (velella-sh/ebb#1200). `tools/fetch-conformance.sh` downloads it, verifies it with `sha256sum --check` and `gh attestation verify --source-ref refs/tags/v0.2.1`, and extracts it into `conformance/`. CI runs it with the published `@velella/ebb@0.2.1` CLI. Release notes name this asset version.
+The shared conformance suite is the `ebb-conformance-0.2.4.tar.gz` asset of the `velella-sh/ebb` v0.2.4 release (velella-sh/ebb#1200). `tools/fetch-conformance.sh` downloads it, verifies it with `sha256sum --check` and `gh attestation verify --source-ref refs/tags/v0.2.4`, and extracts it into `conformance/`. CI runs it with the published `@velella/ebb@0.2.4` CLI. Release notes name this asset version.
 
 Run the unit tests and the suite after installing the wheel. You need the authenticated GitHub CLI (`gh`), `python3` and Node.js 22.
 
 ```sh
 tools/fetch-conformance.sh
 python -m unittest discover -s tests
-npx @velella/ebb@0.2.1 conformance consumer \
+npx @velella/ebb@0.2.4 conformance consumer \
   --schemes semver,npm,pep440,pypi \
   --profiles historical-projection,ebb.prediction.v1,purl-aliases \
   -- python conformance_adapter.py
-npx @velella/ebb@0.2.1 conformance consumer \
+npx @velella/ebb@0.2.4 conformance consumer \
   --vectors conformance/vectors/declaration.json --profiles maintainer-declaration \
   -- python conformance_adapter.py
 ```
@@ -72,3 +72,22 @@ python -m pip install pypi-attestations==0.0.32
 python -m pip download --only-binary=:all: --no-deps --dest "$wheel_dir" "velella-ebb==$version"
 python -m pypi_attestations verify pypi --repository https://github.com/velella-sh/ebb-python "$wheel_dir/velella_ebb-$version-py3-none-any.whl"
 ```
+
+## Large data and parity
+
+`load` accepts up to 512 MiB per file or HTTP response. Set a positive byte
+limit with `load(path, max_bytes=64 * 1024 * 1024)`. Reuse the returned reader
+to build the PURL index only once.
+
+Set `EBB_SCALE_DIR` to the extracted `conformance/profiles/scale` directory and
+run `PYTHONPATH=src python -m unittest discover -s tests -p test_parity.py -v`.
+A local development run on macOS arm64 with Python 3.15.3 loaded and indexed
+100,000 rules (305,915,381 bytes across 28 registry files) in 9.69 s and
+checked all 1,000 vectors in 56.4 ms. These timings describe one development run.
+
+The weekly CI job verifies the latest data release, pins the published Ebb CLI
+to it, and compares coverage, event, deadline and ordered rule IDs for one query
+per rule. Go module versions use SemVer. The reader also handles numeric dotted
+releases for intdot, Maven, NuGet, Composer, Gem and Cargo. Vendor qualifiers
+are limited to Maven Alpha/Beta, numeric NuGet and Composer prereleases, and
+NuGet build metadata.

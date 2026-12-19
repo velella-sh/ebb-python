@@ -3,10 +3,10 @@
 # Downloads ebb-conformance-<version>.tar.gz from the velella-sh/ebb GitHub Release,
 # verifies it with sha256sum --check and gh attestation verify, and extracts it into
 # the repository root (./conformance and ./schemas). Run it with the published CLI: npx @velella/ebb@<version>.
-# Usage: tools/fetch-conformance.sh [version]   (default 0.2.1)
+# Usage: tools/fetch-conformance.sh [version]   (default 0.2.4)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version="${1:-0.2.1}"
+version="${1:-0.2.4}"
 name="ebb-conformance-$version.tar.gz"
 out="$(mktemp -d)"
 gh release download "v$version" --repo velella-sh/ebb --dir "$out" \

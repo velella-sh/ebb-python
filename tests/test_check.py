@@ -20,7 +20,7 @@ class CheckTests(unittest.TestCase):
 
     def test_unsupported_scheme(self):
         with self.assertRaises(UnsupportedScheme):
-            Reader([{"purl": "pkg:generic/go", "vers": "vers:golang/*"}]).check(
+            Reader([{"purl": "pkg:generic/go", "vers": "vers:unknown/*"}]).check(
                 "pkg:generic/go",
                 "1.26.0",
             )
