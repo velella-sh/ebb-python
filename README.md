@@ -25,6 +25,14 @@ Coverage is `affected`, `no-match` for a known component outside all matching ra
 
 The reader uses canonical PURL type, namespace and name. The shared upstream PURL vectors cover generic, GitHub, Go, npm and PyPI identities. Use `Reader(rules, aliases=...)` for a reviewed mapping from the stored PURL to its canonical alias. Optional predictions go in `Reader(rules, predictions=...)`. The result exposes predictions with their bounds and confidence.
 
+## Optional rule fields
+
+Entries in `matched_rules` expose `releaseLineDeadlines`, `endOfLifeMonth`, `estimated` and `calendarSequence` when supplied. The reader derives `package` (npm and pub) and `action` (GitHub Actions) from the decoded PURL. A line map takes precedence over the rule deadline. The reader checks major.minor before major and leaves the date unknown for unlisted lines. Rules with `usageScope` set to `source` cannot match a component check.
+
+Core values take precedence over legacy extensions. Ebb plans to remove duplicate data in 0.2.7. For releases without the new vectors, tests use a copy of [the upstream extension cases](https://github.com/velella-sh/ebb/blob/2f9dbc18ba3cafd1c1dbbf5b31333ac5ea83b69f/conformance/vectors/extension-fields.json).
+
+## Verified data and declarations
+
 For signed Ebb data releases, follow the [Sigstore verification commands](https://velella.sh/ebb/spec/distribution/#verify-a-published-ebb-bundle). Run `cosign verify-blob` against the exact bundle with the expected release-workflow identity and OIDC issuer. Pass the verified transport SHA-256 to `load(path, expected_sha256=...)`. The reader verifies each file's canonical SHA-256 and length, the manifest's content digest, and the optional exact-byte checksum. Supply a local path or trusted HTTP(S) URL.
 
 Use `read_declaration(project_directory)` to read `lifecycle.json` and the Python manifest, or pass `format_="npm"` for an npm project. `project_declaration(declaration, evidence)` converts reviewed milestones to rules and CLE events. It retains an existing CLE URL for the caller to verify.
@@ -89,5 +97,6 @@ The weekly CI job verifies the latest data release, pins the published Ebb CLI
 to it, and compares coverage, event, deadline and ordered rule IDs for one query
 per rule. Go module versions use SemVer. The reader also handles numeric dotted
 releases for intdot, Maven, NuGet, Composer, Gem and Cargo. Vendor qualifiers
-are limited to Maven Alpha/Beta, numeric NuGet and Composer prereleases, and
+are limited to Maven Alpha/Beta/Final, numeric NuGet and Composer prereleases, and
 NuGet build metadata.
+APK, DEB and RPM support exact build lists only. Ordered distro ranges raise an unsupported scheme error.

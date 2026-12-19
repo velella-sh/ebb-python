@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
 
-from .purl import purl_identity
+from .purl import Purl, parse_purl, purl_identity
 from .vers import InvalidVersion, UnsupportedScheme, vers_contains
 
 EVENTS = (
@@ -31,8 +31,39 @@ def calendar_day(value: str) -> date:
     return result
 
 
+def _normalize_rule(rule: Rule, purl: Purl) -> Rule:
+    """Keep the supplied document intact while resolving optional rule metadata."""
+    result = dict(rule)
+    if "releaseLineDeadlines" not in rule and "x-release-line-deadlines" in rule:
+        result["releaseLineDeadlines"] = rule["x-release-line-deadlines"]
+    for field, extension, key in (
+        ("estimated", "x-ruby", "estimated"),
+        ("usageScope", "x-usage", "scope"),
+        ("calendarSequence", "x-ical", "sequence"),
+    ):
+        hint = rule.get(extension)
+        if field not in rule and isinstance(hint, Mapping) and key in hint:
+            result[field] = hint[key]
+    if "endOfLifeMonth" not in rule:
+        for key, hint in rule.items():
+            if key.startswith("x-") and isinstance(hint, Mapping):
+                month = hint.get("endOfLifeMonth")
+                if isinstance(month, str) and re.fullmatch(
+                    r"[0-9]{4}-(0[1-9]|1[0-2])", month
+                ):
+                    result["endOfLifeMonth"] = month
+                    break
+
+    name = f"{purl.namespace}/{purl.name}" if purl.namespace else purl.name
+    if purl.type in {"npm", "pub"}:
+        result["package"] = name
+    elif purl.type == "github" and rule.get("ecosystem") == "github-actions":
+        result["action"] = name
+    return result
+
+
 def _with_release_line_deadline(rule: Rule, version: str) -> Rule:
-    deadlines = rule.get("x-release-line-deadlines")
+    deadlines = rule.get("releaseLineDeadlines")
     if not isinstance(deadlines, Mapping):
         return rule
     result = dict(rule)
@@ -74,8 +105,11 @@ class Reader:
         }
         self._index: dict[str, list[Rule]] = defaultdict(list)
         for rule in rules:
-            identity = purl_identity(rule["purl"])
-            self._index[self._aliases.get(identity, identity)].append(rule)
+            purl = parse_purl(rule["purl"])
+            identity = purl.identity
+            self._index[self._aliases.get(identity, identity)].append(
+                _normalize_rule(rule, purl)
+            )
         self._predictions: dict[str, list[Rule]] = defaultdict(list)
         for prediction in predictions:
             identity = purl_identity(prediction["purl"])
@@ -106,7 +140,9 @@ class Reader:
         ]
 
         if self._aliases:
-            direct = [rule for rule in candidates if purl_identity(rule["purl"]) == name]
+            direct = [
+                rule for rule in candidates if purl_identity(rule["purl"]) == name
+            ]
             candidates = direct or candidates
 
         def effective_event(rule: Rule) -> str:
@@ -126,7 +162,7 @@ class Reader:
             matched = [
                 _with_release_line_deadline(rule, version)
                 for rule in candidates
-                if rule.get("x-usage", {}).get("scope") != "source"
+                if rule.get("usageScope") != "source"
                 and (
                     "usage" not in rule
                     or any(
