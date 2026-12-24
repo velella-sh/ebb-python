@@ -28,7 +28,7 @@ class LoadTests(unittest.TestCase):
         reader = load(FIXTURES / "registry" / "npm.json")
         self.assertEqual(reader.check("pkg:npm/next", "12.3.4").status, "affected")
 
-    def test_bundle_v1_and_v2(self):
+    def test_bundle_v2(self):
         registry = json.loads((FIXTURES / "registry" / "npm.json").read_text())
         filename = "registry/npm.json"
 
@@ -47,7 +47,8 @@ class LoadTests(unittest.TestCase):
         method = provenance.pop("method")
         size, digest, line, content_digest = file_integrity()
         manifest = {
-            "schemaVersion": "ebb.data-bundle.v1",
+            "schemaVersion": "ebb.data-bundle.v2",
+            "sequence": 1,
             "version": "2026.01.01",
             "createdAt": "2026-01-01T00:00:00Z",
             "minimumEbbVersion": "0.2.0",
@@ -71,12 +72,14 @@ class LoadTests(unittest.TestCase):
             path = Path(directory) / "bundle.json"
             bundle = {"manifest": manifest, "files": {filename: registry}}
             path.write_text(json.dumps(bundle))
-            self.assertEqual(
-                load(path).check("pkg:npm/next", "12.3.4").status, "affected"
-            )
+            with self.assertRaisesRegex(ValueError, "rule provenance"):
+                load(path)
+            manifest.update(schemaVersion="ebb.data-bundle.v1")
+            path.write_text(json.dumps(bundle))
+            with self.assertRaisesRegex(ValueError, "unsupported bundle format"):
+                load(path)
             manifest.update(
                 schemaVersion="ebb.data-bundle.v2",
-                sequence=1,
                 digestList=[line],
                 digests={filename: digest},
             )

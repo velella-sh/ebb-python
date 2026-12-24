@@ -1,6 +1,6 @@
 # Ebb Python reader
 
-`velella_ebb` reads Ebb lifecycle registries, data bundles, and maintainer declarations. It uses the Python 3.11+ standard library at runtime. It reads data when you supply a file path or URL.
+`velella_ebb` reads Ebb lifecycle registries, v2 data bundles (v1 was retired in Ebb 0.2.7), and maintainer declarations. It uses the Python 3.11+ standard library at runtime. It reads data when you supply a file path or URL.
 
 Install a wheel you built from this checkout.
 
@@ -31,7 +31,7 @@ Entries in `matched_rules` expose `releaseDate` and `lts` when a rule records th
 
 They also expose `releaseLineDeadlines`, `endOfLifeMonth`, `estimated` and `calendarSequence` when supplied. The reader derives `package` (npm and pub) and `action` (GitHub Actions) from the decoded PURL. A line map takes precedence over the rule deadline. The reader checks major.minor before major and leaves the date unknown for unlisted lines. Rules with `usageScope` set to `source` cannot match a component check.
 
-Core values take precedence over legacy extensions. Ebb plans to remove duplicate data in 0.2.7. For releases without the new vectors, tests use a copy of [the upstream extension cases](https://github.com/velella-sh/ebb/blob/2f9dbc18ba3cafd1c1dbbf5b31333ac5ea83b69f/conformance/vectors/extension-fields.json).
+Core values take precedence over legacy extensions. For releases without the new vectors, tests use a copy of [the upstream extension cases](https://github.com/velella-sh/ebb/blob/2f9dbc18ba3cafd1c1dbbf5b31333ac5ea83b69f/conformance/vectors/extension-fields.json).
 
 ## Verified data and declarations
 
@@ -41,18 +41,18 @@ Use `read_declaration(project_directory)` to read `lifecycle.json` and the Pytho
 
 ## Conformance baseline
 
-The shared conformance suite is the `ebb-conformance-0.2.4.tar.gz` asset of the `velella-sh/ebb` v0.2.4 release (velella-sh/ebb#1200). `tools/fetch-conformance.sh` downloads it, verifies it with `sha256sum --check` and `gh attestation verify --source-ref refs/tags/v0.2.4`, and extracts it into `conformance/`. CI runs it with the published `@velella/ebb@0.2.4` CLI. Release notes name this asset version.
+The shared conformance suite is the `ebb-conformance-0.3.0.tar.gz` asset of the `velella-sh/ebb` v0.3.0 release (velella-sh/ebb#1200). `tools/fetch-conformance.sh` downloads it, verifies it with `sha256sum --check` and `gh attestation verify --source-ref refs/tags/v0.3.0`, and extracts it into `conformance/`. CI runs it with the published `@velella/ebb@0.3.0` CLI. Release notes name this asset version.
 
 Run the unit tests and the suite after installing the wheel. You need the authenticated GitHub CLI (`gh`), `python3` and Node.js 22.
 
 ```sh
 tools/fetch-conformance.sh
 python -m unittest discover -s tests
-npx @velella/ebb@0.2.4 conformance consumer \
+npx @velella/ebb@0.3.0 conformance consumer \
   --schemes semver,npm,pep440,pypi \
   --profiles historical-projection,ebb.prediction.v1,purl-aliases \
   -- python conformance_adapter.py
-npx @velella/ebb@0.2.4 conformance consumer \
+npx @velella/ebb@0.3.0 conformance consumer \
   --vectors conformance/vectors/declaration.json --profiles maintainer-declaration \
   -- python conformance_adapter.py
 ```
