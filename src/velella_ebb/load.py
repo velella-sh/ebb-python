@@ -120,6 +120,14 @@ def _registry(document: Any, *, legacy_provenance: bool = False) -> list:
         if "deadline" in rule:
             _require(isinstance(rule["deadline"], str), "invalid rule deadline")
             calendar_day(rule["deadline"])
+        if "releaseDate" in rule:
+            _require(isinstance(rule["releaseDate"], str), "invalid rule release date")
+            calendar_day(rule["releaseDate"])
+            _require(
+                rule["releaseDate"] <= rule.get("deadline", rule["releaseDate"]),
+                "release date is later than the deadline",
+            )
+        _require(rule.get("lts", True) is True, "lts must be true when present")
         if rule["event"] in {"scheduled-end-of-life", "end-of-active-support"}:
             _require("deadline" in rule, "missing event deadline")
         if rule["event"] == "scheduled-end-of-life":
