@@ -14,7 +14,6 @@ from .check import EVENTS, Reader, calendar_day
 from .purl import purl_identity
 
 DEFAULT_MAX_BYTES = 512 * 1024 * 1024
-_FORMAT_V1 = "ebb.data-bundle.v1"
 _FORMAT_V2 = "ebb.data-bundle.v2"
 _REGISTRY = "ebb.registry.v2"
 _SLUG = r"[a-z0-9][a-z0-9-]*"
@@ -61,7 +60,7 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _registry(document: Any, *, legacy_provenance: bool = False) -> list:
+def _registry(document: Any) -> list:
     _require(
         isinstance(document, dict) and document.get("schemaVersion") == _REGISTRY,
         "expected a v2 registry",
@@ -141,10 +140,7 @@ def _registry(document: Any, *, legacy_provenance: bool = False) -> list:
         provenance = rule.get("provenance")
         _require(
             isinstance(provenance, dict)
-            and (
-                provenance.get("method") in ("manual", "upstream", "imported")
-                or (legacy_provenance and "method" not in provenance)
-            )
+            and provenance.get("method") in ("manual", "upstream", "imported")
             and all(
                 isinstance(provenance.get(key), str) and provenance[key]
                 for key in ("observedAt", "reviewedAt", "reviewer")
@@ -180,12 +176,11 @@ def _bundle(document: dict) -> list:
         "invalid bundle envelope",
     )
     format_ = manifest.get("schemaVersion")
-    _require(format_ in (_FORMAT_V1, _FORMAT_V2), "unsupported bundle format")
-    if format_ == _FORMAT_V2:
-        _require(
-            type(manifest.get("sequence")) is int and manifest["sequence"] > 0,
-            "invalid bundle sequence",
-        )
+    _require(format_ == _FORMAT_V2, "unsupported bundle format")
+    _require(
+        type(manifest.get("sequence")) is int and manifest["sequence"] > 0,
+        "invalid bundle sequence",
+    )
     _require(
         all(
             isinstance(manifest.get(key), str)
@@ -246,10 +241,7 @@ def _bundle(document: dict) -> list:
         hashes[path] = digest
         if entry.get("kind") == "registry":
             registry = files[path]
-            # Previously published v1 bundles predate the required method field.
-            registry_rules = _registry(
-                registry, legacy_provenance=format_ == _FORMAT_V1
-            )
+            registry_rules = _registry(registry)
             ecosystem = registry["ecosystem"]
             _require(
                 entry.get("ecosystem") == ecosystem

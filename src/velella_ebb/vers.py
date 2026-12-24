@@ -15,7 +15,8 @@ class UnsupportedScheme(ValueError):
     """The reader does not implement this VERS scheme."""
 
 
-_NUMBER = r"(?:0|[1-9][0-9]*)"
+# Leading zeros are accepted like the reference reader: distro releases such as 18.04.
+_NUMBER = r"[0-9]+"
 _SEMVER = re.compile(
     rf"[vV]?({_NUMBER})(?:\.({_NUMBER})(?:\.({_NUMBER}))?)?"
     r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
