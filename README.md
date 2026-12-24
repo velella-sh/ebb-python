@@ -27,7 +27,9 @@ The reader uses canonical PURL type, namespace and name. The shared upstream PUR
 
 ## Optional rule fields
 
-Entries in `matched_rules` expose `releaseLineDeadlines`, `endOfLifeMonth`, `estimated` and `calendarSequence` when supplied. The reader derives `package` (npm and pub) and `action` (GitHub Actions) from the decoded PURL. A line map takes precedence over the rule deadline. The reader checks major.minor before major and leaves the date unknown for unlisted lines. Rules with `usageScope` set to `source` cannot match a component check.
+Entries in `matched_rules` expose `releaseDate` and `lts` when a rule records them. A missing date is unknown and a missing `lts` means no vendor designation. Neither changes the result. `load` rejects `lts: false` and a release date that is invalid or later than the deadline.
+
+They also expose `releaseLineDeadlines`, `endOfLifeMonth`, `estimated` and `calendarSequence` when supplied. The reader derives `package` (npm and pub) and `action` (GitHub Actions) from the decoded PURL. A line map takes precedence over the rule deadline. The reader checks major.minor before major and leaves the date unknown for unlisted lines. Rules with `usageScope` set to `source` cannot match a component check.
 
 Core values take precedence over legacy extensions. Ebb plans to remove duplicate data in 0.2.7. For releases without the new vectors, tests use a copy of [the upstream extension cases](https://github.com/velella-sh/ebb/blob/2f9dbc18ba3cafd1c1dbbf5b31333ac5ea83b69f/conformance/vectors/extension-fields.json).
 
