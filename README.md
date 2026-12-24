@@ -50,8 +50,13 @@ tools/fetch-conformance.sh
 python -m unittest discover -s tests
 npx @velella/ebb@0.3.0 conformance consumer \
   --schemes semver,npm,pep440,pypi \
-  --profiles historical-projection,ebb.prediction.v1,purl-aliases \
+  --profiles historical-projection,ebb.prediction.v1,purl-aliases,replacements \
   -- python conformance_adapter.py
+for vector in replacements dates vers-edges; do
+  npx @velella/ebb@0.3.0 conformance consumer --schemes semver,npm,pep440,pypi \
+    --profiles historical-projection,ebb.prediction.v1,purl-aliases,replacements \
+    --vectors "conformance/vectors/$vector.json" -- python conformance_adapter.py
+done
 npx @velella/ebb@0.3.0 conformance consumer \
   --vectors conformance/vectors/declaration.json --profiles maintainer-declaration \
   -- python conformance_adapter.py

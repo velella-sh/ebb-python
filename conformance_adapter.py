@@ -36,15 +36,21 @@ def answer(request: dict) -> dict:
             return {"status": "invalid", "error": error.requirement}
 
     query = request["query"]
+    wants_replacements = "replacements" in request.get("profiles", ())
     try:
         calendar_day(query["asOf"])
     except ValueError:
-        return {
+        response = {
             "status": "invalid-date",
             "event": None,
             "deadline": None,
             "matchedRuleIds": [],
         }
+        if "predictions" in request:
+            response["prediction"] = None
+        if wants_replacements:
+            response["replacements"] = []
+        return response
     reader = Reader(
         request["rules"],
         aliases={
@@ -68,6 +74,12 @@ def answer(request: dict) -> dict:
     }
     if "predictions" in request:
         response["prediction"] = result.prediction
+    if wants_replacements:
+        targets = matches[0].get("replacements", ()) if matches else ()
+        response["replacements"] = [
+            {key: target[key] for key in ("purl", "kind", "vers") if key in target}
+            for target in targets
+        ]
     if result.matched_via:
         response["matchedVia"] = result.matched_via
     return response
