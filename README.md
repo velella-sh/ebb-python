@@ -2,30 +2,66 @@
 
 `velella_ebb` reads Ebb lifecycle registries, v2 data bundles (v1 was retired in Ebb 0.2.7), and maintainer declarations. It uses the Python 3.11+ standard library at runtime. It reads data when you supply a file path or URL.
 
-Install a wheel you built from this checkout.
+## Install
+
+Install a pinned version into a virtual environment.
 
 ```sh
-python -m build
-python -m pip install dist/*.whl
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install velella-ebb==0.4.0
 ```
 
-Evaluate a registry file from [velella-sh/ebb](https://github.com/velella-sh/ebb), for example `registry/npm.json`.
+## Check a component
+
+Download the newest signed data from its fixed address and verify it in an empty directory. This needs curl and [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/).
+
+```sh
+base=https://github.com/velella-sh/ebb/releases/download/data-latest
+for file in ebb-data-latest.json ebb-data-latest.json.sigstore.json ebb-data-latest.json.sha256; do
+  curl -fsSLO "$base/$file"
+done
+sha256sum --check ebb-data-latest.json.sha256
+cosign verify-blob --bundle ebb-data-latest.json.sigstore.json \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/velella-sh/ebb/\.github/workflows/data-release\.yml@refs/(?:tags/data-v\d{4}\.\d{2}\.\d{2}(?:\.\d+)?|heads/main)$' \
+  ebb-data-latest.json
+```
+
+Save this as `check.py`.
 
 ```python
 from velella_ebb import load
 
-reader = load("registry/npm.json")
+with open("ebb-data-latest.json.sha256") as file:
+    digest = file.read().split()[0]
+reader = load("ebb-data-latest.json", expected_sha256=digest)
 result = reader.check("pkg:npm/next", "12.3.4")
 print(result.verdict, result.event, result.deadline)
 for rule in result.matched_rules:
-    print(rule["id"], rule["sources"])
+    print(rule["id"], rule["sources"][0]["url"])
 ```
 
-`result.verdict` holds the status word that the Ebb TypeScript package and the other readers use, so the same component gets the same answer everywhere. It is `deprecated`, `unsupported`, `end-of-life`, `removed` or `scheduled` when a rule matches, `ok` for a known component outside every range, and `no-data` when Ebb has no rules for the component or the version is older than every finished release line. `no-data` is not evidence of support. An applicable rule with an unparseable version gives `None`.
+Run it.
+
+```sh
+python check.py
+```
+
+It prints the same answer as `ebb check`.
+
+```text
+unsupported end-of-support 2023-10-26
+npm.package.next.12.support-end https://nextjs.org/support-policy
+```
+
+`result.verdict` is the status word that the Ebb TypeScript package and the other readers use: `deprecated`, `unsupported`, `end-of-life`, `removed` or `scheduled` when a rule matches, `ok` for a known component outside every range, and `no-data` when Ebb has no rules for the component or the version is older than every finished release line. `no-data` is not evidence of support. An applicable rule with an unparseable version gives `None`. The reader orders every VERS scheme that Ebb data uses. `apk`, `deb` and `rpm` ranges match only exact builds. Any other scheme raises `UnsupportedScheme`.
+
+## Results and options
 
 `result.status` is deprecated and will be removed in the release after next. It keeps its old words for now: `affected`, `no-match`, `unknown` and `invalid-version`. The [status mapping](https://velella.sh/ebb/spec/status-words/) lists every value.
 
-The reader orders every VERS scheme that Ebb data uses. `apk`, `deb` and `rpm` ranges match only exact builds. Catch `UnsupportedScheme` for any other scheme. For a historical result, pass `as_of="2026-03-01"`.
+For a historical result, pass `as_of="2026-03-01"`.
 
 The reader uses canonical PURL type, namespace and name. The shared upstream PURL vectors cover generic, GitHub, Go, npm and PyPI identities. Use `Reader(rules, aliases=...)` for a reviewed mapping from the stored PURL to its canonical alias. Optional predictions go in `Reader(rules, predictions=...)`. The result exposes predictions with their bounds and confidence.
 
