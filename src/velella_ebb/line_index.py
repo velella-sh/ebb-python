@@ -1,6 +1,7 @@
 """Read release line states from one file: https://velella.sh/ebb/spec/line-index/."""
 
 import json
+import re
 import zlib
 from bisect import bisect_right
 from dataclasses import dataclass
@@ -10,6 +11,8 @@ from urllib.parse import unquote
 
 _MIB = 1024 * 1024
 _STATES = ("active", "quiet", "superseded")
+_LINE = re.compile(r"v?([0-9]+)(?:\.([0-9]+))?")
+_LAST_DAY = 2_932_896
 
 
 @dataclass(frozen=True)
@@ -125,14 +128,22 @@ class LineIndex:
         )
         name = record[0] or unquote(path)
         states = []
+        day = 0
         for entry in record[1:]:
-            _require(isinstance(entry, list) and len(entry) >= 4, "line entry")
-            line, code, day, version = entry[:4]
+            _require(isinstance(entry, list) and len(entry) >= 3, "line entry")
+            code, delta, version = entry[:3]
             _require(
-                isinstance(line, str) and _within(code, 0, 2) and isinstance(version, str),
+                _within(code, 0, 2)
+                and _within(delta, -_LAST_DAY, _LAST_DAY)
+                and isinstance(version, str),
                 "line entry",
             )
-            _require(_within(day, 0, 2_932_896), "line date")
+            match = _LINE.match(version)
+            _require(match is not None, "release version")
+            major, minor = match.groups()
+            line = f"0.{minor or '0'}" if major == "0" else major
+            day += delta
+            _require(0 <= day <= _LAST_DAY, "line date")
             states.append(
                 LineState(
                     purl=purl,
