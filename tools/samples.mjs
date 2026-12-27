@@ -37,7 +37,7 @@ const names = {
   "end-of-active-support": "scheduled",
   "end-of-extended-support": "scheduled",
 };
-const samples = results.map(({ matches, version, coverage, status }, i) => {
+const samples = results.map(({ matches, version, status }, i) => {
   assert.equal(version, queries[i].version);
   const first = matches[0];
   for (const match of matches) {
@@ -50,7 +50,8 @@ const samples = results.map(({ matches, version, coverage, status }, i) => {
   return {
     id: rules[i].id, query: queries[i],
     expected: {
-      status: first ? "affected" : coverage === "none" ? "unknown" : "no-match",
+      // The queried rule itself makes the component known here, even when it applies to source code only.
+      status: first ? "affected" : rules[i].usage?.length === 0 ? "unknown" : "no-match",
       event: first ? events.get(first.ruleId) : null,
       deadline: first?.date ?? null,
       matchedRuleIds: matches.map(m => m.ruleId),
