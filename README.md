@@ -111,3 +111,16 @@ releases for intdot, Maven, NuGet, Composer, Gem and Cargo. Vendor qualifiers
 are limited to Maven Alpha/Beta/Final, numeric NuGet and Composer prereleases, and
 NuGet build metadata.
 APK, DEB and RPM support exact build lists only. Ordered distro ranges raise an unsupported scheme error.
+
+## Release line states
+
+`open_line_index` reads the [line index](https://velella.sh/ebb/spec/line-index/) that an Ebb data release carries as `ebb-lines-<version>.idx`. Verify its Sigstore bundle first. `lookup` takes a versionless package URL in canonical form and returns the state of each release line. A state never changes a verdict, and a quiet line is not end of life.
+
+```python
+from pathlib import Path
+
+from velella_ebb import open_line_index
+
+index = open_line_index(Path("ebb-lines-latest.idx").read_bytes())
+states = index.lookup("pkg:npm/webpack")
+```
