@@ -16,12 +16,16 @@ from velella_ebb import load
 
 reader = load("registry/npm.json")
 result = reader.check("pkg:npm/next", "12.3.4")
-print(result.status, result.event, result.deadline)
+print(result.verdict, result.event, result.deadline)
 for rule in result.matched_rules:
     print(rule["id"], rule["sources"])
 ```
 
-Coverage is `affected`, `no-match` for a known component outside all matching ranges, or `unknown` when no component evidence was found. An applicable rule with an unparseable version gives `invalid-version`. Catch `UnsupportedScheme` when checking components outside SemVer, npm and PEP 440 (`pypi` and `pep440`). For a historical result, pass `as_of="2026-03-01"`.
+`result.verdict` holds the status word that the Ebb TypeScript package and the other readers use, so the same component gets the same answer everywhere. It is `deprecated`, `unsupported`, `end-of-life`, `removed` or `scheduled` when a rule matches, `ok` for a known component outside every range, and `no-data` when Ebb has no rules for the component or the version is older than every finished release line. `no-data` is not evidence of support. An applicable rule with an unparseable version gives `None`.
+
+`result.status` is deprecated and will be removed in the release after next. It keeps its old words for now: `affected`, `no-match`, `unknown` and `invalid-version`. The [status mapping](https://velella.sh/ebb/spec/status-words/) lists every value.
+
+The reader orders every VERS scheme that Ebb data uses. `apk`, `deb` and `rpm` ranges match only exact builds. Catch `UnsupportedScheme` for any other scheme. For a historical result, pass `as_of="2026-03-01"`.
 
 The reader uses canonical PURL type, namespace and name. The shared upstream PURL vectors cover generic, GitHub, Go, npm and PyPI identities. Use `Reader(rules, aliases=...)` for a reviewed mapping from the stored PURL to its canonical alias. Optional predictions go in `Reader(rules, predictions=...)`. The result exposes predictions with their bounds and confidence.
 

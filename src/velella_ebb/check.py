@@ -8,7 +8,13 @@ from datetime import date
 from typing import Any, Literal
 
 from .purl import Purl, parse_purl, purl_identity
-from .vers import InvalidVersion, UnsupportedScheme, vers_contains
+from .vers import (
+    InvalidVersion,
+    UnsupportedScheme,
+    before_lower_bound,
+    holds_every_version,
+    vers_contains,
+)
 
 EVENTS = (
     "end-of-life",
@@ -20,6 +26,19 @@ EVENTS = (
     "end-of-extended-support",
 )
 Rule = Mapping[str, Any]
+Verdict = Literal[
+    "ok", "deprecated", "unsupported", "end-of-life", "removed", "scheduled", "no-data"
+]
+_VERDICTS = {
+    "end-of-life": "end-of-life",
+    "removed": "removed",
+    "end-of-support": "unsupported",
+    "deprecated": "deprecated",
+    "scheduled-end-of-life": "scheduled",
+    "end-of-active-support": "scheduled",
+    "end-of-extended-support": "scheduled",
+}
+_FINISHED = {"end-of-life", "end-of-support", "removed", "end-of-extended-support"}
 Status = Literal["affected", "no-match", "unknown", "invalid-version"]
 VERSION_LINE = re.compile(r"^v?(?:0+!)?([0-9]+)(?:\.([0-9]+))?", re.IGNORECASE)
 
@@ -79,6 +98,62 @@ def _with_release_line_deadline(rule: Rule, version: str) -> Rule:
     return result
 
 
+def _verdict(event: str, matched: list[Rule], day: str | None) -> Verdict:
+    """Apply the extended-support adjustment to the most serious event."""
+    verdict = _VERDICTS[event]
+    until = next(
+        (
+            rule.get("deadline")
+            for rule in matched
+            if rule["event"] == "end-of-extended-support"
+        ),
+        None,
+    )
+    if until:
+        if day is not None and day >= until:
+            return "end-of-life"
+        if verdict == "end-of-life":
+            return "unsupported"
+    return verdict
+
+
+def _before_oldest_line(rules: list[Rule], version: str) -> bool:
+    """True when the version predates every finished release line."""
+    finished = [rule for rule in rules if rule["event"] in _FINISHED]
+    return bool(finished) and all(
+        before_lower_bound(rule["vers"], _rule_version(rule["vers"], version))
+        for rule in finished
+    )
+
+
+def _is_component_rule(rule: Rule) -> bool:
+    """Whether a rule can decide the component's own verdict."""
+    if rule.get("usageScope") == "source":
+        return False
+    if "usage" not in rule:
+        return True
+    if any(item.get("kind") in {"call", "import", "config-key"} for item in rule["usage"]):
+        return True
+    symbol = re.fullmatch(
+        r"pkg:generic/browser-extension/(?:chrome|edge|firefox)/symbol/([^/]+)", rule["purl"]
+    )
+    return bool(symbol and rule["usage"]) and all(
+        item.get("kind") == "symbol"
+        and not item.get("module")
+        and item.get("symbol") == symbol[1]
+        for item in rule["usage"]
+    )
+
+
+def _rule_version(expression: str, version: str) -> str:
+    """Drop a leading ``v`` and build metadata where the scheme ignores them."""
+    scheme = expression.removeprefix("vers:").split("/", 1)[0]
+    if scheme in {"pypi", "deb", "rpm", "apk", "lexicographic"}:
+        return version
+    version = re.sub(r"^[vV]", "", version.strip())
+    return version if scheme == "maven" else version.split("+", 1)[0]
+
+
 @dataclass(frozen=True)
 class Result:
     status: Status
@@ -87,6 +162,9 @@ class Result:
     matched_rules: tuple[Rule, ...] = ()
     prediction: Rule | None = None
     matched_via: Literal["alias"] | None = None
+    #: The status word shared with the Ebb TypeScript package and static API.
+    #: ``None`` when the version is invalid. ``status`` is deprecated.
+    verdict: Verdict | None = None
 
 
 class Reader:
@@ -138,11 +216,14 @@ class Reader:
             )
             and rule.get("usage") != []
         ]
+        components = [rule for rule in candidates if _is_component_rule(rule)]
 
         if self._aliases:
             direct = [
                 rule for rule in candidates if purl_identity(rule["purl"]) == name
             ]
+            if direct:
+                components = [rule for rule in components if rule in direct]
             candidates = direct or candidates
 
         def effective_event(rule: Rule) -> str:
@@ -161,24 +242,23 @@ class Reader:
         try:
             matched = [
                 _with_release_line_deadline(rule, version)
-                for rule in candidates
-                if rule.get("usageScope") != "source"
-                and (
-                    "usage" not in rule
-                    or any(
-                        item.get("kind") in {"call", "import", "config-key"}
-                        for item in rule["usage"]
-                    )
-                )
-                and vers_contains(rule["vers"], version)
+                for rule in components
+                if holds_every_version(rule["vers"])
+                or vers_contains(rule["vers"], _rule_version(rule["vers"], version))
             ]
         except InvalidVersion:
             return Result("invalid-version")
 
         prediction = self._prediction(identity, version, matched)
         if not matched:
+            if not components:
+                verdict = "no-data"
+            else:
+                verdict = "no-data" if _before_oldest_line(components, version) else "ok"
             return Result(
-                "no-match" if candidates else "unknown", prediction=prediction
+                "no-match" if candidates else "unknown",
+                prediction=prediction,
+                verdict=verdict,
             )
         matched.sort(
             key=lambda rule: (
@@ -197,6 +277,7 @@ class Reader:
             tuple(matched),
             prediction,
             "alias" if purl_identity(top["purl"]) != name else None,
+            _verdict(effective_event(top), matched, day),
         )
 
     def _prediction(self, purl: str, version: str, matched: list[Rule]) -> Rule | None:

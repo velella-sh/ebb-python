@@ -1,10 +1,9 @@
-"""Containment for VERS semver, npm and PEP 440 ranges."""
+"""Containment for the VERS schemes used by Ebb data."""
 
 import re
-from functools import lru_cache
 from urllib.parse import unquote
 
-SUPPORTED_SCHEMES = ("semver", "npm", "pep440", "pypi")
+from . import schemes
 
 
 class InvalidVersion(ValueError):
@@ -90,42 +89,25 @@ def _pep440_key(version: str) -> tuple:
     )
 
 
-def _dotted_key(scheme: str, version: str) -> tuple:
-    """Compare numeric releases and the vendor qualifiers present in Ebb data."""
-    if scheme == "maven" and re.fullmatch(r"[0-9]+(?:\.[0-9]+)*\.Final", version):
-        version = version.removesuffix(".Final")
-    match = re.fullmatch(
-        r"([0-9]+(?:\.[0-9]+)*)(?:\.(Alpha|Beta)([0-9]+)|-([0-9]+))?(\+[0-9A-Za-z.-]+)?",
-        version,
-    )
-    if not match or len(version) > 256:
-        raise UnsupportedScheme(f"unsupported {scheme} version: {version}")
-    release, stage, number, pre, build = match.groups()
-    if (
-        (stage and scheme != "maven")
-        or (pre and scheme not in {"nuget", "composer"})
-        or (build and scheme != "nuget")
-    ):
-        raise UnsupportedScheme(f"unsupported {scheme} qualifier: {version}")
-    parts = [int(n) for n in release.split(".")]
-    while len(parts) > 1 and parts[-1] == 0:
-        parts.pop()
-    return (
-        tuple(parts),
-        2 if not (stage or pre) else int(stage == "Beta"),
-        int(number or pre or 0),
-    )
+_SCHEMES = {
+    **dict.fromkeys(("semver", "npm", "golang", "cargo", "composer"), _semver_key),
+    **dict.fromkeys(("pypi", "pep440"), _pep440_key),
+    "intdot": schemes.intdot_key,
+    "lexicographic": schemes.lexicographic_key,
+    "maven": schemes.maven_key,
+    "nuget": schemes.nuget_key,
+    "gem": schemes.gem_key,
+    "deb": schemes.deb_key,
+    "rpm": schemes.rpm_key,
+    "apk": schemes.apk_key,
+}
 
 
-@lru_cache(maxsize=16)
 def _scheme_key(scheme: str):
-    if scheme in {"semver", "npm", "golang"}:
-        return _semver_key
-    if scheme in {"pypi", "pep440"}:
-        return _pep440_key
-    if scheme in {"intdot", "maven", "nuget", "composer", "gem", "cargo"}:
-        return lambda version: _dotted_key(scheme, version)
-    raise UnsupportedScheme(f"unsupported VERS scheme: {scheme}")
+    try:
+        return _SCHEMES[scheme]
+    except KeyError:
+        raise UnsupportedScheme(f"unsupported VERS scheme: {scheme}") from None
 
 
 def _read_vers(expression: str) -> tuple[str, list[tuple[str, str]]]:
@@ -151,13 +133,13 @@ def _read_vers(expression: str) -> tuple[str, list[tuple[str, str]]]:
 
 
 def _validate_bounds(constraints: list[tuple[tuple, str]]) -> None:
-    seen = set()
+    seen: list = []  # ordering keys need not be hashable
     previous = ""
     previous_bound = ""
     for version, operator in constraints:
         if version in seen:
             raise ValueError("duplicate VERS version")
-        seen.add(version)
+        seen.append(version)
         if operator == "!=":
             continue
         if previous == "=" and operator.startswith("<"):
@@ -207,6 +189,31 @@ def vers_contains(expression: str, version: str) -> bool:
             return included
         included = op.startswith(">")
     return included
+
+
+def holds_every_version(expression: str) -> bool:
+    """True for a "*" range in a known scheme, even for incomparable versions."""
+    scheme, constraints = _read_vers(expression)
+    if constraints:
+        return False
+    _scheme_key(scheme)
+    return True
+
+
+def before_lower_bound(expression: str, version: str) -> bool:
+    """True when the version sorts before the finite lower bound of the range.
+
+    A range without one gives False.
+    """
+    scheme, constraints = _read_vers(expression)
+    ordered = sorted(
+        (_version_key(scheme, bound), op) for op, bound in constraints if op != "!="
+    )
+    if not ordered or ordered[0][1] not in {"=", ">=", ">"}:
+        return False
+    current = _version_key(scheme, version)
+    bound, op = ordered[0]
+    return current <= bound if op == ">" else current < bound
 
 
 def ranges_overlap(left: str, right: str) -> bool:
