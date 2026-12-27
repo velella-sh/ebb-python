@@ -14,6 +14,9 @@ from .declaration import (
 from .declaration import (
     resolve_declaration as resolve_declaration,
 )
+from .line_index import LineIndex as LineIndex
+from .line_index import LineState as LineState
+from .line_index import open_line_index as open_line_index
 from .load import load as load
 from .purl import Purl as Purl
 from .purl import parse_purl as parse_purl
