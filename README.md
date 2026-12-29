@@ -55,7 +55,7 @@ unsupported end-of-support 2023-10-26
 npm.package.next.12.support-end https://nextjs.org/support-policy
 ```
 
-`result.verdict` is the status word that the Ebb TypeScript package and the other readers use: `deprecated`, `unsupported`, `end-of-life`, `removed` or `scheduled` when a rule matches, `ok` for a known component outside every range, and `no-data` when Ebb has no rules for the component or the version is older than every finished release line. `no-data` is not evidence of support. An applicable rule with an unparseable version gives `None`. The reader orders every VERS scheme that Ebb data uses. `apk`, `deb` and `rpm` ranges match only exact builds. Any other scheme raises `UnsupportedScheme`.
+`result.verdict` is the status word that the Ebb TypeScript package and the other readers use: `deprecated`, `unsupported`, `end-of-life`, `removed` or `scheduled` when a rule matches, `ok` for a known component outside every range, and `no-data` when Ebb has no rules for the component or the version is older than every finished release line. For GHC, R, Zig, Julia, Unity, Unreal Engine, WordPress and Magento Open Source the vendor's support statement is recorded too: a version that no rule matches and the statement does not list is `no-data`, with `result.reason` set to `support-not-stated`. `result.support_statement` carries the statement's `url` and `accessedAt`. `no-data` is not evidence of support. An applicable rule with an unparseable version gives `None`. The reader orders every VERS scheme that Ebb data uses. `apk`, `deb` and `rpm` ranges match only exact builds. Any other scheme raises `UnsupportedScheme`.
 
 ## Results and options
 

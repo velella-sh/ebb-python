@@ -40,6 +40,47 @@ _VERDICTS = {
 }
 _FINISHED = {"end-of-life", "end-of-support", "removed", "end-of-extended-support"}
 Status = Literal["affected", "no-match", "unknown", "invalid-version"]
+# What a vendor says about lines with no end date, as in the TypeScript library
+# (velella-sh/ebb, decision 0015): component to (listed VERS range, source page).
+_SUPPORT_STATEMENTS: dict[str, tuple[str | None, str]] = {
+    "pkg:generic/ghc": (
+        "vers:semver/>=9.6.0|<9.15.0-0",
+        "https://gitlab.haskell.org/ghc/ghc/-/wikis/GHC-Status",
+    ),
+    "pkg:chocolatey/unity": (
+        "vers:intdot/>=6000.3|<6000.4",
+        "https://unity.com/releases/unity-6/support",
+    ),
+    "pkg:generic/unreal-engine": (
+        None,
+        "https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-releases",
+    ),
+    "pkg:generic/r": (
+        None,
+        "https://developer.r-project.org/",
+    ),
+    "pkg:generic/zig": (
+        None,
+        "https://ziglang.org/download/",
+    ),
+    "pkg:github/julialang/julia": (
+        "vers:semver/>=1.10.0|<1.11.0-0|>=1.13.0|<1.14.0-0",
+        "https://julialang.org/downloads/support/",
+    ),
+    "pkg:github/wordpress/wordpress-develop": (
+        "vers:semver/>=7.2.0|<7.3.0-0",
+        "https://wordpress.org/documentation/article/supported-versions/",
+    ),
+    "pkg:composer/magento/product-community-edition": (
+        None,
+        "https://www.adobe.com/content/dam/cc/en/legal/terms/enterprise/pdfs/Adobe-Commerce-Software-Lifecycle-Policy.pdf",
+    ),
+    "pkg:github/magento/magento2": (
+        None,
+        "https://www.adobe.com/content/dam/cc/en/legal/terms/enterprise/pdfs/Adobe-Commerce-Software-Lifecycle-Policy.pdf",
+    ),
+}
+_STATEMENTS_READ = "2026-12-29"
 VERSION_LINE = re.compile(r"^v?(?:0+!)?([0-9]+)(?:\.([0-9]+))?", re.IGNORECASE)
 
 
@@ -165,6 +206,10 @@ class Result:
     #: The status word shared with the Ebb TypeScript package and static API.
     #: ``None`` when the version is invalid. ``status`` is deprecated.
     verdict: Verdict | None = None
+    #: Why ``verdict`` is ``no-data`` for a component Ebb records.
+    reason: Literal["before-oldest-line", "support-not-stated"] | None = None
+    #: ``url`` and ``accessedAt`` of the vendor support statement, when one was read.
+    support_statement: Mapping[str, str] | None = None
 
 
 class Reader:
@@ -251,14 +296,32 @@ class Reader:
 
         prediction = self._prediction(identity, version, matched)
         if not matched:
-            if not components:
-                verdict = "no-data"
+            verdict: Verdict = "ok" if components else "no-data"
+            reason = statement = None
+            if components and _before_oldest_line(components, version):
+                verdict, reason = "no-data", "before-oldest-line"
             else:
-                verdict = "no-data" if _before_oldest_line(components, version) else "ok"
+                recorded = _SUPPORT_STATEMENTS.get(name)
+                if not recorded and not any(
+                    purl_identity(rule["purl"]) == name for rule in candidates
+                ):
+                    recorded = _SUPPORT_STATEMENTS.get(identity)
+                if recorded:
+                    listed, url = recorded
+                    statement = {"url": url, "accessedAt": _STATEMENTS_READ}
+                    try:
+                        if not listed or not vers_contains(
+                            listed, _rule_version(listed, version)
+                        ):
+                            verdict, reason = "no-data", "support-not-stated"
+                    except InvalidVersion:
+                        return Result("invalid-version")
             return Result(
                 "no-match" if candidates else "unknown",
                 prediction=prediction,
                 verdict=verdict,
+                reason=reason,
+                support_statement=statement,
             )
         matched.sort(
             key=lambda rule: (
